@@ -6,6 +6,10 @@
   "author": "BlueDream",
   "main": "main.cjs",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bluepillowman/bluedream-desktop-pet.git"
+  },
   "scripts": {
     "build": "npm run build:media && npm run build:clipboard && esbuild src/renderer.ts src/settings.ts src/clipboard.ts --bundle --format=iife --target=chrome140 --outdir=renderer --entry-names=[name]",
     "check": "tsc --noEmit && node --check main.cjs && node --check preload.cjs && node --check media.cjs && node --check panel-preload.cjs && node --check panels.cjs && node --check pet-store.cjs && node --check clipboard-history.cjs",
