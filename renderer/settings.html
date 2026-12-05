@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>BlueDream 桌宠设置</title>
+  <link rel="stylesheet" href="panels.css">
+  <script defer src="settings.js"></script>
+</head>
+<body>
+  <main class="settings-shell">
+    <aside class="settings-rail">
+      <div class="brand">
+        <span class="brand-pet" aria-hidden="true"></span>
+        <strong>BlueDream</strong>
+      </div>
+      <nav aria-label="设置导航">
+        <button type="button" class="nav-item" data-view="settings" aria-current="page">常规设置</button>
+        <button type="button" class="nav-item" data-view="catalog">获取宠物</button>
+        <button type="button" class="nav-item" data-view="about">关于</button>
+      </nav>
+    </aside>
+    <div class="settings-main">
+      <section id="settings-view">
+        <h1>常规设置</h1>
+        <div class="glass-card startup-card">
+          <label for="autostart"><strong>开机自启</strong></label>
+          <input class="switch" id="autostart" type="checkbox" aria-label="开机自启" disabled>
+        </div>
+
+        <div class="section-heading">
+          <h2>出场角色</h2>
+        </div>
+        <div id="roster" class="pet-grid"></div>
+      </section>
+      <section id="catalog-view" hidden>
+        <div class="section-heading catalog-heading">
+          <h1>获取宠物</h1>
+          <button class="action" id="refresh-catalog" type="button">刷新目录</button>
+        </div>
+        <div id="catalog" class="pet-grid"></div>
+      </section>
+      <section id="about-view" hidden>
+        <h1>关于</h1>
+        <div class="about-links">
+          <a id="about-github" class="glass-card link-row" href="https://github.com/bluepillowman">
+            <span>GitHub 主页</span><span aria-hidden="true">↗</span>
+          </a>
+          <button id="about-project" class="glass-card link-row" type="button">
+            <span>桌宠项目</span><span aria-hidden="true">↗</span>
+          </button>
+        </div>
+      </section>
+      <p class="status" id="settings-status" role="status"></p>
+    </div>
+  </main>
+</body>
+</html>

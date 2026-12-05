@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>剪贴板仓库</title>
+  <link rel="stylesheet" href="panels.css">
+  <script defer src="clipboard.js"></script>
+</head>
+<body>
+  <main class="clipboard-shell">
+    <header class="section-heading">
+      <h1>最近记录</h1>
+      <span id="clipboard-count" class="counter" aria-label="记录数量">0 / 5</span>
+    </header>
+    <div id="clipboard-items" class="clipboard-list" aria-label="剪贴板记录"></div>
+    <p class="status" id="clipboard-status" role="status"></p>
+  </main>
+</body>
+</html>

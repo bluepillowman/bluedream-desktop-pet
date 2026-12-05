@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "pets": [
+    {
+      "id": "navi",
+      "name": "NAVI",
+      "layout": "humanoid",
+      "version": 1,
+      "file": "navi-sheet.png",
+      "sha256": "da0a3780edc0919e5fbfe079887c4dd2ec3bcfbf4464590816fe7ebdc796e176"
+    },
+    {
+      "id": "miku",
+      "name": "MIKU",
+      "layout": "humanoid",
+      "version": 1,
+      "file": "miku-sheet.png",
+      "sha256": "5c4fc4480a02d826e3bb590853cd099c4ddcd44a95009f9c1f6f9c1fe52e3664"
+    },
+    {
+      "id": "pod",
+      "name": "POD",
+      "layout": "hover",
+      "version": 1,
+      "file": "pod-sheet.png",
+      "sha256": "f4c37867e96eb108c349f55ca51579c687b198280ee2e62d82a5a6911aaa0a3a"
+    },
+    {
+      "id": "rimuru",
+      "name": "利姆鲁",
+      "layout": "dual",
+      "version": 1,
+      "file": "rimuru-sheet.png",
+      "sha256": "b987c3a73e2085ba9a83328bcdb5051cb2afd0f1c10283fde1f91e21d0499b64"
+    }
+  ]
+}

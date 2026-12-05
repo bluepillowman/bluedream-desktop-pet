@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>BlueDream 桌宠</title>
+  <link rel="stylesheet" href="pet.css">
+  <link rel="stylesheet" href="controls.css">
+  <script defer src="renderer.js"></script>
+</head>
+<body>
+  <blog-oracle-pet class="oracle-root" data-pet-base="pets/" hidden>
+    <div class="oracle-stage" data-oracle-stage>
+      <div class="oracle-hud liquid-card" data-oracle-hud hidden role="status">
+        <span class="oracle-dot" aria-hidden="true"></span>
+        <span data-oracle-text></span>
+      </div>
+      <div class="oracle-lyric-bubble liquid-card" data-oracle-lyric-bubble hidden>
+        <span data-oracle-lyric-text></span>
+        <small data-oracle-lyric-translation hidden></small>
+      </div>
+      <div class="oracle-actors" data-oracle-actors></div>
+    </div>
+  </blog-oracle-pet>
+  <div class="desktop-controls" data-pet-controls role="group" aria-label="桌宠控制">
+    <button id="pet-mode" class="liquid-card" type="button" aria-label="切换出场角色" title="点击切换出场角色，右键打开菜单">
+      <span class="oracle-dot" aria-hidden="true"></span>
+      <span id="pet-mode-label">ALL</span>
+    </button>
+    <button id="pet-lyrics" class="liquid-card" type="button" aria-pressed="false" hidden>歌词</button>
+    <button id="pet-playback" class="liquid-card icon-button" type="button" aria-label="播放网易云音乐" hidden disabled>
+      <span class="playback-symbol" aria-hidden="true"></span>
+    </button>
+    <button id="pet-settings" class="liquid-card icon-button" type="button" aria-label="设置" title="设置"><span aria-hidden="true">⚙</span></button>
+  </div>
+</body>
+</html>

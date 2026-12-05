@@ -1,0 +1,10 @@
+node_modules/
+dist/
+renderer/renderer.js
+renderer/settings.js
+renderer/clipboard.js
+renderer/bundle.js
+*.log
+native/*.exe
+.build/
+.build-venv/

@@ -1,0 +1,160 @@
+/* Hallmark · component: desktop pet controls · theme: BlueDream · P4 H5 E5 S4 R5 V4 */
+:root {
+  color-scheme: light dark;
+  --pet-accent: #75e9d7;
+  --pet-focus: #c8fff6;
+  --pet-muted: #a0b1c3;
+  --pet-font: "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+  --liquid-ink: #102b40;
+  --liquid-sub: #304b63;
+  --liquid-active: #075453;
+  --liquid-base: #e0f3fd;
+  --liquid-menu: rgb(243 251 255 / 0.59);
+  --liquid-wash: rgb(255 255 255 / 0.17);
+  --liquid-rim: rgb(255 255 255 / 0.91);
+  --liquid-rim-faint: rgb(108 166 192 / 0.34);
+  --liquid-caustic: rgb(135 227 241 / 0.69);
+  --liquid-shadow: rgb(20 54 80 / 0.15);
+  --liquid-mask: #fff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --liquid-ink: #eefaff;
+    --liquid-sub: #c2d8e8;
+    --liquid-active: var(--pet-accent);
+    --liquid-base: #182b44;
+    --liquid-menu: rgb(16 31 47 / 0.54);
+    --liquid-wash: rgb(161 222 242 / 0.13);
+    --liquid-rim: rgb(206 244 255 / 0.74);
+    --liquid-rim-faint: rgb(136 207 225 / 0.25);
+    --liquid-caustic: rgb(128 233 239 / 0.66);
+    --liquid-shadow: rgb(0 9 20 / 0.3);
+  }
+}
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: clip;
+  background: transparent;
+  color: var(--liquid-ink);
+  font-family: var(--pet-font);
+  user-select: none;
+}
+
+.oracle-hud {
+  overflow-wrap: anywhere;
+}
+
+.desktop-controls {
+  position: fixed;
+  z-index: 46;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.desktop-controls .liquid-card {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 48px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 11px;
+  border-radius: 16px;
+  font: 700 12px var(--pet-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.liquid-card {
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  background-color: color-mix(in srgb, var(--liquid-menu) 71%, var(--liquid-base));
+  background-image:
+    radial-gradient(ellipse at 22% 0%, var(--liquid-wash), transparent 57%),
+    linear-gradient(164deg, var(--liquid-wash), transparent 30%);
+  backdrop-filter: blur(4.5px) saturate(125%);
+  box-shadow: inset 0 1px 0 var(--liquid-rim), 0 5px 16px var(--liquid-shadow);
+  color: var(--liquid-ink);
+}
+
+.liquid-card[data-liquid-refraction] {
+  backdrop-filter: blur(1.15px) saturate(132%) var(--liquid-refraction);
+}
+
+.liquid-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  padding: 1.5px;
+  background: conic-gradient(
+    from -26deg,
+    var(--liquid-rim) 0deg,
+    var(--liquid-rim-faint) 72deg,
+    var(--liquid-caustic) 145deg,
+    var(--liquid-rim) 171deg,
+    var(--liquid-rim-faint) 238deg,
+    var(--liquid-caustic) 300deg,
+    var(--liquid-rim) 360deg
+  );
+  mask: linear-gradient(var(--liquid-mask) 0 0) content-box, linear-gradient(var(--liquid-mask) 0 0);
+  mask-composite: exclude;
+}
+
+.desktop-controls .liquid-card[hidden] { display: none; }
+.desktop-controls .icon-button { min-width: 32px; width: 32px; padding: 0; font-size: 16px; }
+.desktop-controls .liquid-card:disabled { opacity: 0.52; cursor: default; }
+.desktop-controls .liquid-card:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--liquid-menu) 48%, var(--liquid-base));
+}
+.desktop-controls .liquid-card[aria-pressed="true"] {
+  color: var(--liquid-active);
+  border-color: var(--liquid-caustic);
+}
+.playback-symbol {
+  width: 0;
+  height: 0;
+  margin-left: 2px;
+  border: 5px solid transparent;
+  border-left: 8px solid currentColor;
+  border-right: 0;
+}
+#pet-playback[data-playing="true"] .playback-symbol {
+  width: 10px;
+  height: 11px;
+  margin: 0;
+  border: solid currentColor;
+  border-width: 0 3px;
+}
+.desktop-controls button[data-resting="true"] .oracle-dot {
+  background: var(--pet-muted);
+  box-shadow: none;
+}
+.desktop-controls button:focus-visible {
+  outline: 2px solid var(--liquid-ink);
+  outline-offset: 3px;
+}
+.oracle-actor:focus-visible {
+  outline: 2px solid var(--pet-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .liquid-card,
+  .liquid-card[data-liquid-refraction] {
+    background: var(--liquid-base);
+    border-color: var(--liquid-ink);
+    backdrop-filter: none;
+  }
+  .liquid-card::after { display: none; }
+}

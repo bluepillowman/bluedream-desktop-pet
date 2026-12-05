@@ -1,0 +1,3 @@
+netease-lyric-api @ https://codeload.github.com/maker114/netease-lyric-api/zip/d946d2418819bb52bfafadfd8cd88d51aa5c0036
+numpy==2.4.3
+PyInstaller==6.19.0
