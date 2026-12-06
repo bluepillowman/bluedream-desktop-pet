@@ -4,7 +4,7 @@ const path = require("node:path");
 const { execFile, spawn } = require("node:child_process");
 const { promisify } = require("node:util");
 const { createHash, randomUUID } = require("node:crypto");
-const { Readable, Transform } = require("node:stream");
+const { Transform } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 const { app, net, shell } = require("electron");
 
@@ -12,6 +12,11 @@ const runFile = promisify(execFile);
 const versionPattern = /^v?(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/;
 const digestPattern = /^sha256:([a-f0-9]{64})$/i;
 const maxInstaller = 512 * 1024 * 1024;
+const githubDownloadOrigins = new Set([
+  "https://github.com",
+  "https://release-assets.githubusercontent.com",
+  "https://objects.githubusercontent.com",
+]);
 const ghEnv = { ...process.env, GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" };
 
 function githubCli() {
@@ -58,6 +63,31 @@ async function verifyFile(filename, asset) {
   } catch {
     return false;
   }
+}
+
+function installerResponse(request, signal) {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted();
+    const fail = () => reject(Error("无法下载 GitHub 安装包，请重试或打开发布页"));
+    const timeout = () => reject(Error("下载 GitHub 安装包超时"));
+    signal.addEventListener("abort", timeout, { once: true });
+    request.once("close", () => signal.removeEventListener("abort", timeout));
+    request.on("error", fail);
+    // Electron's fetch response does not expose the final URL reliably.
+    request.on("redirect", (_status, _method, target) => {
+      const url = URL.parse(target);
+      if (url && githubDownloadOrigins.has(url.origin) && !url.username && !url.password) {
+        request.followRedirect();
+      } else {
+        fail();
+      }
+    });
+    request.once("response", (response) => {
+      if (response.statusCode === 200) resolve(response);
+      else fail();
+    });
+    request.end();
+  });
 }
 
 function createUpdater(projectUrl, onUpdate) {
@@ -146,6 +176,7 @@ function createUpdater(projectUrl, onUpdate) {
     });
 
     let child;
+    let request;
     try {
       let source;
       let completed;
@@ -160,11 +191,8 @@ function createUpdater(projectUrl, onUpdate) {
         });
         source = child.stdout;
       } else {
-        const response = await net.fetch(asset.url, { signal });
-        const host = new URL(response.url).hostname;
-        if (!response.ok || !response.body || !["github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"].includes(host) ||
-            !response.url.startsWith("https:")) throw Error("无法下载 GitHub 安装包");
-        source = Readable.fromWeb(response.body);
+        request = net.request({ url: asset.url, redirect: "manual", credentials: "omit" });
+        source = await installerResponse(request, signal);
       }
       await Promise.all([
         pipeline(source, progress, fs.createWriteStream(temp, { flags: "wx" }), { signal }), completed,
@@ -173,6 +201,7 @@ function createUpdater(projectUrl, onUpdate) {
         throw Error("安装包 SHA-256 校验失败");
       }
     } finally {
+      request?.abort();
       if (child?.exitCode === null) child.kill();
     }
   }

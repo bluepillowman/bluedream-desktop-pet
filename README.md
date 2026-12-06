@@ -33,7 +33,7 @@ BlueDream 博客的 Windows 桌宠。安装后可从桌面快捷方式和开始�
 
 ## 构建
 
-在 Windows x64 上准备 Node.js 24、Python 3.13、Windows 10/11 SDK 的 WinRT 元数据，以及 Windows 自带的 .NET Framework 4.8。安装依赖和打包命令如下。
+在 Windows x64 上准备 Node.js 24、Python 3.13、Windows 10/11 SDK 的 WinRT 元数据，以及 Windows 自带的 .NET Framework 4.8。默认生成未签名的 Windows 安装包。安装依赖和打包命令如下。
 
 ```powershell
 npm ci
@@ -42,6 +42,6 @@ py -3.13 -m venv .build-venv
 npm run dist
 ```
 
-安装包位于 `dist/BlueDream-Pet-Setup-1.1.0-x64.exe`。`npm run check` 检查 TypeScript 与 Electron 主进程脚本，`npm run build:lyrics` 可单独构建歌词助手。
+安装包位于 `dist/BlueDream-Pet-Setup-<版本>-x64.exe`。`npm run check` 检查 TypeScript 与 Electron 主进程脚本，`npm run build:lyrics` 可单独构建歌词助手。
 
 像素素材和角色逻辑来自 BlueDream 博客的 `4201039` 版本。实时歌词使用 [netease-lyric-api](https://github.com/maker114/netease-lyric-api)，许可证随歌词助手附带。
