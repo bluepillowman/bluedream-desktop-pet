@@ -1,4 +1,4 @@
-const { clipboard, nativeImage, safeStorage } = require("electron");
+const { ClipboardItem, clipboard, nativeImage, safeStorage } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { createHash } = require("node:crypto");
@@ -56,19 +56,26 @@ function createClipboardImages(userData) {
     return { kind: "image", hash: entry.hash, width: entry.width, height: entry.height, bytes: entry.bytes };
   }
 
-  function capture() {
-    let image = clipboard.readImage();
-    if (image.isEmpty()) {
-      const original = clipboard.readBuffer("PNG");
-      if (!pngSize(original)) return null;
-      image = nativeImage.createFromBuffer(original);
-    }
-    const { width, height } = image.getSize();
-    if (!dimensions(width, height)) return null;
+  function normalize(original) {
+    if (!pngSize(original)) return null;
+    const image = nativeImage.createFromBuffer(original);
+    if (image.isEmpty()) return null;
     const png = image.toPNG();
     const size = pngSize(png);
-    if (!size) return null;
-    return { value: { kind: "image", hash: digest(png), ...size, bytes: png.length }, png };
+    return size && { value: { kind: "image", hash: digest(png), ...size, bytes: png.length }, png };
+  }
+
+  async function capture(base64) {
+    if (typeof base64 === "string" && base64.length <= Math.ceil(maxBytes / 3) * 4) {
+      const captured = normalize(Buffer.from(base64, "base64"));
+      if (captured) return captured;
+    }
+    for (const item of await clipboard.read()) {
+      if (!item.types.includes("image/png")) continue;
+      const blob = await item.getType("image/png");
+      if (blob.size <= maxBytes) return normalize(Buffer.from(await blob.arrayBuffer()));
+    }
+    return null;
   }
 
   function save(entry, png) {
@@ -130,7 +137,7 @@ function createClipboardImages(userData) {
       return url;
     },
     restore(entry) {
-      clipboard.writeImage(native(entry));
+      return clipboard.write([new ClipboardItem({ "image/png": new Blob([read(entry)], { type: "image/png" }) })]);
     },
     fileForDrag(entry) {
       const existing = dragFiles.get(entry.hash);

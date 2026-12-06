@@ -22,7 +22,7 @@ internal sealed class ClipboardBridge : Form
     private static readonly uint IncludeInHistory = RegisterClipboardFormat("CanIncludeInClipboardHistory");
     private static readonly uint ExcludeFromMonitoring = RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing");
     private static readonly uint IgnoreViewer = RegisterClipboardFormat("Clipboard Viewer Ignore");
-    private readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 8 * 1024 * 1024 };
+    private readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 36 * 1024 * 1024 };
     private readonly System.Windows.Forms.Timer retry = new System.Windows.Forms.Timer { Interval = 45 };
     private uint previousSequence;
     private int attempts;
@@ -124,8 +124,13 @@ internal sealed class ClipboardBridge : Form
             return null;
         IntPtr drop = GetClipboardData(FileDrop);
         if (drop != IntPtr.Zero) return ReadDroppedFiles(drop);
-        if (IsClipboardFormatAvailable(Png) || IsClipboardFormatAvailable(DibV5) ||
-            IsClipboardFormatAvailable(Dib) || IsClipboardFormatAvailable(Bitmap))
+        if (IsClipboardFormatAvailable(Png))
+        {
+            var png = ReadPng();
+            if (png != null) return new { kind = "image", png = png };
+        }
+        if (IsClipboardFormatAvailable(DibV5) || IsClipboardFormatAvailable(Dib) ||
+            IsClipboardFormatAvailable(Bitmap))
             return new { kind = "image" };
 
         const int maximum = 262144;
@@ -141,6 +146,25 @@ internal sealed class ClipboardBridge : Form
             return end > 0 ? new { kind = "text", text = buffer.Substring(0, end) } : null;
         }
         finally { GlobalUnlock(text); }
+    }
+
+    private static string ReadPng()
+    {
+        IntPtr handle = GetClipboardData(Png);
+        if (handle == IntPtr.Zero) return null;
+        ulong size = GlobalSize(handle).ToUInt64();
+        if (size < 24 || size > 24 * 1024 * 1024) return null;
+        IntPtr data = GlobalLock(handle);
+        if (data == IntPtr.Zero) return null;
+        try
+        {
+            // Registered PNG can be available even when Chromium's MIME enumeration omits it.
+            if (Marshal.ReadInt64(data) != 0x0A1A0A0D474E5089L) return null;
+            var bytes = new byte[size];
+            Marshal.Copy(data, bytes, 0, bytes.Length);
+            return Convert.ToBase64String(bytes);
+        }
+        finally { GlobalUnlock(handle); }
     }
 
     private static object ReadDroppedFiles(IntPtr handle)

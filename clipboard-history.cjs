@@ -38,6 +38,7 @@ function createClipboardHistory(userData, executable, onChange) {
   let restarting;
   let terminated = false;
   const requests = new Map();
+  let recording = Promise.resolve();
 
   if (safeStorage.isEncryptionAvailable()) {
     try {
@@ -54,8 +55,7 @@ function createClipboardHistory(userData, executable, onChange) {
     }
   }
 
-  function record(message) {
-    const captured = message?.kind === "image" ? images.capture() : null;
+  function record(message, captured) {
     const value = captured?.value ?? content(message);
     if (!value) return;
     const same = items.find((item) => sameContent(item, value));
@@ -92,11 +92,11 @@ function createClipboardHistory(userData, executable, onChange) {
       if (typeof message?.request === "string") {
         requests.get(message.request)?.(message.ok === true);
       } else {
-        try {
-          record(message);
-        } catch {
-          console.warn("Could not record clipboard entry");
-        }
+        const capture = message?.kind === "image" ? images.capture(message.png).catch(() => null) : null;
+        recording = recording.then(async () => {
+          const image = await capture;
+          if (!terminated) record(message, image);
+        }).catch(() => console.warn("Could not record clipboard entry"));
       }
     });
     child.once("close", () => {
@@ -145,8 +145,8 @@ function createClipboardHistory(userData, executable, onChange) {
     async restore(id) {
       const entry = items.find((item) => item.id === id);
       if (!entry) throw Error("找不到剪贴板记录");
-      if (entry.kind === "text") clipboard.writeText(entry.text);
-      else if (entry.kind === "image") images.restore(entry);
+      if (entry.kind === "text") await clipboard.writeText(entry.text);
+      else if (entry.kind === "image") await images.restore(entry);
       else if (!await writeFiles(getFiles(id))) throw Error("Windows 剪贴板暂时不可用");
     },
     dispose() {
