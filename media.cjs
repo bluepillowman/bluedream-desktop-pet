@@ -3,7 +3,11 @@ const { createInterface } = require("node:readline");
 const { randomUUID } = require("node:crypto");
 
 const noPlayer = { running: false, hidden: false, connected: false, playing: false, canToggle: false, title: "" };
-const noLyrics = { title: "", playing: false, ready: false, line: "", translation: "" };
+const noLyrics = { title: "", artist: "", playing: false, ready: false, line: "", translation: "" };
+
+function normalizeTitle(value = "") {
+  return value.normalize("NFKC").replace(/[\u200b\ufeff]/gu, "").replace(/\s+/gu, " ").trim().toLowerCase();
+}
 
 function createReader(executable, onData, onClose) {
   const child = spawn(executable, [], { windowsHide: true, stdio: ["pipe", "pipe", "ignore"] });
@@ -46,14 +50,18 @@ function watchMedia(mediaExecutable, lyricsExecutable, onSnapshot) {
   const toggles = new Map();
 
   function emit() {
-    const matchingTrack = !player.title || lyrics.title === player.title;
+    const playerTitle = normalizeTitle(player.title);
+    const lyricTitle = normalizeTitle(lyrics.title);
+    const windowTitle = lyrics.artist ? normalizeTitle(lyrics.title + " - " + lyrics.artist) : lyricTitle;
+    const matchingTrack = lyricTitle && (!playerTitle || playerTitle === lyricTitle || playerTitle === windowTitle);
     const playing = player.connected ? player.playing : lyrics.playing;
-    const showLyrics = lyricsEnabled && player.hidden && playing && matchingTrack;
+    const ready = Boolean(matchingTrack && lyrics.ready);
+    const showLyrics = lyricsEnabled && player.hidden && playing && ready;
     onSnapshot({
       ...player,
       playing,
       title: player.title || lyrics.title,
-      lyricsReady: lyrics.ready,
+      lyricsReady: ready,
       lyricLine: showLyrics ? lyrics.line : "",
       translation: showLyrics ? lyrics.translation : "",
     });

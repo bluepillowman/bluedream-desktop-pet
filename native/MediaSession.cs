@@ -20,6 +20,12 @@ internal static class MediaSession
     private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
     [DllImport("user32.dll")]
     private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr window);
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int valueSize);
+    private const int DwmWindowCloaked = 14;
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetClassName(IntPtr window, StringBuilder name, int maxLength);
 
@@ -141,7 +147,10 @@ internal static class MediaSession
         {
             uint processId;
             GetWindowThreadProcessId(window, out processId);
-            if (!processIds.Contains(processId) || !IsWindowVisible(window)) return true;
+            if (!processIds.Contains(processId) || !IsWindowVisible(window) || IsIconic(window)) return true;
+            int cloaked;
+            if (DwmGetWindowAttribute(window, DwmWindowCloaked, out cloaked, sizeof(int)) == 0 &&
+                cloaked != 0) return true;
             var name = new StringBuilder(128);
             GetClassName(window, name, name.Capacity);
             switch (name.ToString())
@@ -149,7 +158,7 @@ internal static class MediaSession
                 case "OrpheusBrowserHost":
                 case "MiniPlayer":
                     result.hidden = false;
-                    break;
+                    return false;
             }
             return true;
         }, IntPtr.Zero);

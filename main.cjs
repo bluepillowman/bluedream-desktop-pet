@@ -279,10 +279,17 @@ if (!app.requestSingleInstanceLock()) {
       (entries) => panels.send("clipboard", "clipboard:changed", { entries, limit: clipboardHistory.limit }),
     );
     registerPanels();
-    protocol.handle("pet", (request) => {
+    protocol.handle("pet", async (request) => {
       const url = new URL(request.url);
       const asset = url.pathname.slice(1);
       if (url.host !== "app") return new Response(null, { status: 404 });
+      const preview = /^previews\/([a-z][a-z0-9-]{0,23})\/([a-f0-9]{64})\.png$/.exec(asset);
+      if (preview) {
+        const data = await petStore.preview(preview[1], preview[2]).catch(() => null);
+        return data ? new Response(data, {
+          headers: { "Content-Type": "image/png", "Cache-Control": "no-store" },
+        }) : new Response(null, { status: 404 });
+      }
       const downloaded = /^downloaded\/([a-f0-9]{64})\.png$/.exec(asset);
       const filename = downloaded ? petStore.resolveAsset(downloaded[1])
         : resources.has(asset) ? path.join(__dirname, "renderer", asset) : null;

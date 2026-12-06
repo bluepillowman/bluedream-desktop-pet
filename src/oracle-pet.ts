@@ -1359,7 +1359,6 @@ export class BlogOraclePet extends HTMLElement {
 
 	setLyrics(line: string, translation: string) {
 		if (!this.lyricBubble || !this.lyricText || !this.lyricTranslation) return;
-		this.lyricBubble.hidden = !line;
 		if (this.lyricText.textContent !== line) this.lyricText.textContent = line;
 		if (this.lyricTranslation.textContent !== translation) this.lyricTranslation.textContent = translation;
 		this.lyricTranslation.hidden = !translation || translation === line;
@@ -1367,16 +1366,17 @@ export class BlogOraclePet extends HTMLElement {
 	}
 
 	private positionLyricBubble() {
-		if (!this.lyricBubble || this.lyricBubble.hidden) return;
-		const id = this.getPreferredSpeakerId();
-		const actor = id && this.actors.get(id);
-		if (!actor) {
-			this.lyricBubble.hidden = true;
-			return;
-		}
+		const bubble = this.lyricBubble;
+		if (!bubble) return;
+		const id = this.lyricText?.textContent && this.getPreferredSpeakerId();
+		const actor = id ? this.actors.get(id) : undefined;
+		const hidden = !actor;
+		if (bubble.hidden !== hidden) bubble.hidden = hidden;
+		if (!actor) return;
 
 		const gutter = 12;
-		const width = this.lyricBubble.offsetWidth;
+		const width = bubble.offsetWidth;
+		const halfHeight = bubble.offsetHeight / 2;
 		const actorRight = actor.x + actor.displayWidth;
 		const rightRoom = window.innerWidth - actorRight;
 		const leftRoom = actor.x;
@@ -1384,8 +1384,8 @@ export class BlogOraclePet extends HTMLElement {
 		const x = placeLeft ? actor.x - width - gutter : actorRight + gutter;
 		const formDrop = actor.def.forms?.[actor.formIndex].emoteDrop ?? 0;
 		const y = window.innerHeight - 10 + actor.y - actor.displayHeight * (0.55 - formDrop);
-		this.lyricBubble.dataset.side = placeLeft ? "left" : "right";
-		this.lyricBubble.style.left = `${Math.max(gutter, Math.min(window.innerWidth - width - gutter, x))}px`;
-		this.lyricBubble.style.top = `${Math.max(34, Math.min(window.innerHeight - 45, y))}px`;
+		bubble.dataset.side = placeLeft ? "left" : "right";
+		bubble.style.left = `${Math.max(gutter, Math.min(window.innerWidth - width - gutter, x))}px`;
+		bubble.style.top = `${Math.max(gutter + halfHeight, Math.min(window.innerHeight - 45 - halfHeight, y))}px`;
 	}
 }

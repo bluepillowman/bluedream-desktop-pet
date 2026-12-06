@@ -201,6 +201,7 @@ button:disabled, input:disabled { opacity: 0.54; cursor: default; }
 }
 .pet-preview img { display: block; justify-self: start; align-self: start; width: 484px; max-width: none; }
 .pet-preview[data-layout="hover"] img { width: 176px; }
+.pet-preview[data-thumbnail] img { place-self: center; width: 44px; height: 44px; }
 .action {
   padding: 5px 10px;
   font-size: 12px;

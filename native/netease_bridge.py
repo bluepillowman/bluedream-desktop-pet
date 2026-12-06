@@ -26,6 +26,7 @@ def watch():
             playing = state["playing"] and not state["paused"]
             current = {
                 "title": track.get("name") or "",
+                "artist": track.get("artist") or "",
                 "playing": playing,
                 "ready": synchronized,
                 "line": line.get("text", "") if synchronized and playing else "",

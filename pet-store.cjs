@@ -54,6 +54,26 @@ async function readLimited(url, maximum) {
   }
 }
 
+async function loadSprite(pet, remote) {
+  const url = new URL(pet.file, remote ? channel : fallbackBase);
+  const data = await readLimited(url, 2 * 1024 * 1024);
+  if (createHash("sha256").update(data).digest("hex") !== pet.sha256) throw Error("角色素材校验失败");
+
+  // Check the PNG header and dimensions before asking Chromium to decode it.
+  const [width, height] = layouts[pet.layout];
+  if (data.length < 24 || data.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" ||
+      data.readUInt32BE(16) !== width || data.readUInt32BE(20) !== height) {
+    throw Error("角色图片版式不正确");
+  }
+  const image = nativeImage.createFromBuffer(data);
+  if (image.isEmpty()) throw Error("角色图片版式不正确");
+  return { data, image };
+}
+
+function bundledPreview(id) {
+  return fs.promises.readFile(path.join(__dirname, "renderer", "pet-previews", id + ".png"));
+}
+
 function createPetStore(userData) {
   const directory = path.join(userData, "pets");
   const statePath = path.join(userData, "pet-settings.json");
@@ -84,6 +104,7 @@ function createPetStore(userData) {
   let channelState = "bundled";
   let refreshRequest;
   const downloading = new Map();
+  const previewRequests = new Map();
 
   function save(nextDisabled, nextInstalled, nextNaviInitialized = naviInitialized) {
     writeAtomic(statePath, JSON.stringify({
@@ -113,7 +134,8 @@ function createPetStore(userData) {
         const current = installed.get(id);
         return {
           id, name, layout, version,
-          preview: current ? "/downloaded/" + current.sha256 + ".png" : "",
+          preview: current ? "/downloaded/" + current.sha256 + ".png"
+            : "/previews/" + id + "/" + sha256 + ".png",
           downloaded: Boolean(current),
           available: !current || version > current.version ||
             (version === current.version && sha256 !== current.sha256),
@@ -133,6 +155,7 @@ function createPetStore(userData) {
             throw Error("渠道目录格式不正确");
           }
           published = new Map(manifest.pets.map((pet) => [pet.id, pet]));
+          previewRequests.clear();
           channelState = "live";
         } catch {
           channelState = published.size ? "cached" : "bundled";
@@ -141,6 +164,27 @@ function createPetStore(userData) {
       })().finally(() => { refreshRequest = undefined; });
     }
     return refreshRequest;
+  }
+
+  async function preview(id, sha256) {
+    const bundled = fallbackPets.get(id);
+    const pet = published.get(id) ?? bundled;
+    if (!pet || pet.sha256 !== sha256) return null;
+    if (bundled?.sha256 === sha256) return bundledPreview(id);
+
+    const key = id + "/" + sha256;
+    let request = previewRequests.get(key);
+    if (!request) {
+      request = loadSprite(pet, true).then(({ image }) => {
+        const size = pet.layout === "hover" ? 24 : 32;
+        return image.crop({ x: 0, y: 0, width: size, height: size }).toPNG();
+      }).catch(() => {
+        if (previewRequests.get(key) === request) previewRequests.delete(key);
+        return bundled ? bundledPreview(id) : null;
+      });
+      previewRequests.set(key, request);
+    }
+    return request;
   }
 
   function download(id) {
@@ -152,14 +196,7 @@ function createPetStore(userData) {
       const current = installed.get(id);
       if (current && current.version > pet.version) throw Error("已安装的版本更新");
 
-      const url = new URL(pet.file, remote ? channel : fallbackBase);
-      const data = await readLimited(url, 2 * 1024 * 1024);
-      if (createHash("sha256").update(data).digest("hex") !== pet.sha256) throw Error("角色素材校验失败");
-      // Check PNG header and dimensions before asking Chromium to decode it.
-      const [width, height] = layouts[pet.layout];
-      if (data.length < 24 || data.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" ||
-          data.readUInt32BE(16) !== width || data.readUInt32BE(20) !== height ||
-          nativeImage.createFromBuffer(data).isEmpty()) throw Error("角色图片版式不正确");
+      const { data } = await loadSprite(pet, Boolean(remote));
 
       const next = new Map(installed);
       if (!next.has(id) && next.size >= maxPets) {
@@ -185,7 +222,7 @@ function createPetStore(userData) {
 
   return {
     channel: channel.href,
-    roster, catalog, refresh, download,
+    roster, catalog, refresh, download, preview,
     async ensureDefault() {
       if (naviInitialized) return null;
       await refresh();

@@ -27,17 +27,20 @@ function errorMessage(error: unknown) {
     : "操作暂时无法完成";
 }
 
-function card(name: string, layout: SpriteLayout, sprite: string, detail = "") {
+function card(name: string, layout: SpriteLayout, sprite: string, detail = "", thumbnail = false) {
   const container = document.createElement("article");
   container.className = "glass-card pet-card";
   const preview = document.createElement("span");
   preview.className = "pet-preview";
   preview.dataset.layout = layout;
+  preview.toggleAttribute("data-thumbnail", thumbnail);
   preview.setAttribute("aria-hidden", "true");
   if (sprite) {
     const image = document.createElement("img");
-    image.src = sprite;
     image.alt = "";
+    image.loading = "lazy";
+    image.addEventListener("error", () => { preview.textContent = "+"; }, { once: true });
+    image.src = sprite;
     preview.append(image);
   } else {
     preview.textContent = "+";
@@ -128,7 +131,7 @@ function renderRoster() {
 function renderCatalog() {
   if (!catalog) return;
   catalogHost.replaceChildren(...catalog.pets.map((pet) => {
-    const tile = card(pet.name, pet.layout, pet.preview, "版本 " + pet.version);
+    const tile = card(pet.name, pet.layout, pet.preview, "版本 " + pet.version, !pet.downloaded);
     const button = document.createElement("button");
     button.type = "button";
     button.className = "action";
