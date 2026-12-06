@@ -2,12 +2,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { createHash, randomUUID } = require("node:crypto");
 const { nativeImage, net } = require("electron");
-const bundledCatalog = require("./catalog.json");
+const fallbackCatalog = require("./catalog.json");
 
 const channel = new URL("https://bluedream.pro/pets/catalog.json");
-const bundledBase = new URL("https://raw.githubusercontent.com/bluepillowman/bluepillowman.github.io/42010390bd92c202db049f1bfc7636447ddff624/public/pets/");
+const fallbackBase = new URL("https://raw.githubusercontent.com/bluepillowman/bluepillowman.github.io/42010390bd92c202db049f1bfc7636447ddff624/public/pets/");
 const layouts = { humanoid: [352, 32], hover: [96, 24], dual: [352, 64] };
-const bundledPets = new Map(bundledCatalog.pets.map((pet) => [pet.id, pet]));
+const fallbackPets = new Map(fallbackCatalog.pets.map((pet) => [pet.id, pet]));
 const hashPattern = /^[a-f0-9]{64}$/;
 const maxPets = 32;
 
@@ -15,7 +15,7 @@ function validPet(pet) {
   return pet && /^[a-z][a-z0-9-]{0,23}$/.test(pet.id) && !["all", "off", "emotes"].includes(pet.id) &&
     typeof pet.name === "string" && pet.name.trim() && pet.name.length <= 24 &&
     Object.hasOwn(layouts, pet.layout) &&
-    (!bundledPets.has(pet.id) || pet.layout === bundledPets.get(pet.id).layout) &&
+    (!fallbackPets.has(pet.id) || pet.layout === fallbackPets.get(pet.id).layout) &&
     Number.isSafeInteger(pet.version) && pet.version >= 1 &&
     typeof pet.sha256 === "string" && hashPattern.test(pet.sha256);
 }
@@ -64,15 +64,17 @@ function createPetStore(userData) {
   }
 
   let disabled = new Set();
-  let removed = new Set();
+  let naviInitialized = false;
   let installed = new Map();
   try {
     const saved = JSON.parse(fs.readFileSync(statePath, "utf8"));
     if (Array.isArray(saved.disabled)) disabled = new Set(saved.disabled.filter((id) => typeof id === "string"));
-    if (Array.isArray(saved.removed)) removed = new Set(saved.removed.filter((id) => bundledPets.has(id)));
+    naviInitialized = saved.naviInitialized === true ||
+      (Array.isArray(saved.removed) && saved.removed.includes("navi"));
     if (Array.isArray(saved.installed)) {
       const usable = saved.installed.filter((pet) => validPet(pet) && fs.existsSync(assetPath(pet.sha256)));
       installed = new Map(usable.slice(0, maxPets).map((pet) => [pet.id, pet]));
+      if (installed.has("navi")) naviInitialized = true;
     }
   } catch (error) {
     if (error.code !== "ENOENT") console.warn("Could not read pet settings:", error.message);
@@ -83,34 +85,35 @@ function createPetStore(userData) {
   let refreshRequest;
   const downloading = new Map();
 
-  function save(nextDisabled, nextInstalled, nextRemoved = removed) {
+  function save(nextDisabled, nextInstalled, nextNaviInitialized = naviInitialized) {
     writeAtomic(statePath, JSON.stringify({
-      disabled: [...nextDisabled], installed: [...nextInstalled.values()], removed: [...nextRemoved],
+      disabled: [...nextDisabled], installed: [...nextInstalled.values()], naviInitialized: nextNaviInitialized,
     }));
     disabled = nextDisabled;
     installed = nextInstalled;
-    removed = nextRemoved;
+    naviInitialized = nextNaviInitialized;
   }
 
   function roster() {
-    const builtins = [...bundledPets].filter(([id]) => !removed.has(id));
-    const available = new Map([...builtins, ...installed]);
-    return [...available.values()].map(({ id, name, layout, sha256 }) => ({
+    return [...installed.values()].map(({ id, name, layout, sha256 }) => ({
       id, name, layout, enabled: !disabled.has(id),
-      sprite: installed.has(id) ? "/downloaded/" + sha256 + ".png" : "/pets/" + bundledPets.get(id).file,
+      sprite: "/downloaded/" + sha256 + ".png",
     }));
   }
 
+  function usedBy(hash, entries) {
+    return [...entries.values()].some((item) => item.sha256 === hash);
+  }
+
   function catalog() {
-    const choices = new Map([...bundledPets, ...published]);
+    const choices = new Map([...fallbackPets, ...published]);
     return {
       channelState,
       pets: [...choices.values()].map(({ id, name, layout, version, sha256 }) => {
         const current = installed.get(id);
         return {
           id, name, layout, version,
-          preview: roster().find((pet) => pet.id === id)?.sprite ??
-            (bundledPets.has(id) ? "/pets/" + bundledPets.get(id).file : ""),
+          preview: current ? "/downloaded/" + current.sha256 + ".png" : "",
           downloaded: Boolean(current),
           available: !current || version > current.version ||
             (version === current.version && sha256 !== current.sha256),
@@ -144,12 +147,12 @@ function createPetStore(userData) {
     if (downloading.has(id)) return downloading.get(id);
     const task = (async () => {
       const remote = published.get(id);
-      const pet = remote ?? bundledPets.get(id);
+      const pet = remote ?? fallbackPets.get(id);
       if (!pet) throw Error("目录中找不到该角色");
       const current = installed.get(id);
       if (current && current.version > pet.version) throw Error("已安装的版本更新");
 
-      const url = new URL(pet.file, remote ? channel : bundledBase);
+      const url = new URL(pet.file, remote ? channel : fallbackBase);
       const data = await readLimited(url, 2 * 1024 * 1024);
       if (createHash("sha256").update(data).digest("hex") !== pet.sha256) throw Error("角色素材校验失败");
       // Check PNG header and dimensions before asking Chromium to decode it.
@@ -159,16 +162,21 @@ function createPetStore(userData) {
           nativeImage.createFromBuffer(data).isEmpty()) throw Error("角色图片版式不正确");
 
       const next = new Map(installed);
-      if (new Set([...roster().map((pet) => pet.id), id]).size > maxPets) {
+      if (!next.has(id) && next.size >= maxPets) {
         throw Error("已达到可安装角色数上限");
       }
       const { name, layout, version, sha256 } = pet;
       const destination = assetPath(sha256);
       if (!fs.existsSync(destination)) writeAtomic(destination, data);
       next.set(id, { id, name, layout, version, sha256 });
-      const nextRemoved = new Set(removed);
-      nextRemoved.delete(id);
-      save(disabled, next, nextRemoved);
+      save(disabled, next, naviInitialized || id === "navi");
+      if (current && !usedBy(current.sha256, next)) {
+        try {
+          fs.unlinkSync(assetPath(current.sha256));
+        } catch (error) {
+          if (error.code !== "ENOENT") console.warn("Could not remove previous pet sprite:", error.code);
+        }
+      }
       return roster();
     })().finally(() => downloading.delete(id));
     downloading.set(id, task);
@@ -178,6 +186,12 @@ function createPetStore(userData) {
   return {
     channel: channel.href,
     roster, catalog, refresh, download,
+    async ensureDefault() {
+      if (naviInitialized) return null;
+      await refresh();
+      if (naviInitialized) return null;
+      return download("navi");
+    },
     setEnabled(id, value) {
       if (!roster().some((pet) => pet.id === id)) throw Error("找不到该角色");
       const next = new Set(disabled);
@@ -188,22 +202,28 @@ function createPetStore(userData) {
     },
     remove(id) {
       if (downloading.has(id)) throw Error("请等下载完成");
-      if (!roster().some((pet) => pet.id === id)) return roster();
-      const removedPet = installed.get(id);
+      const pet = installed.get(id);
+      if (!pet) return roster();
+
       const nextInstalled = new Map(installed);
       nextInstalled.delete(id);
       const nextDisabled = new Set(disabled);
       nextDisabled.delete(id);
-      const nextRemoved = new Set(removed);
-      if (bundledPets.has(id)) nextRemoved.add(id);
-      save(nextDisabled, nextInstalled, nextRemoved);
-
-      if (removedPet && ![...nextInstalled.values()].some((pet) => pet.sha256 === removedPet.sha256)) {
+      const filename = assetPath(pet.sha256);
+      let backup;
+      if (!usedBy(pet.sha256, nextInstalled)) {
         try {
-          fs.unlinkSync(assetPath(removedPet.sha256));
+          backup = fs.readFileSync(filename);
+          fs.unlinkSync(filename);
         } catch (error) {
-          if (error.code !== "ENOENT") console.warn("Could not release removed pet sprite:", error.code);
+          if (error.code !== "ENOENT") throw Error("无法删除角色本地文件", { cause: error });
         }
+      }
+      try {
+        save(nextDisabled, nextInstalled, naviInitialized || id === "navi");
+      } catch (error) {
+        if (backup) writeAtomic(filename, backup);
+        throw error;
       }
       return roster();
     },

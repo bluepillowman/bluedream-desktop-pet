@@ -5,6 +5,9 @@ const { spawn } = require("node:child_process");
 const { createInterface } = require("node:readline");
 const { randomUUID } = require("node:crypto");
 const { writeAtomic } = require("./pet-store.cjs");
+const { createClipboardImages } = require("./clipboard-images.cjs");
+
+const historyLimit = 10;
 
 function content(entry) {
   if (entry?.kind === "text" && typeof entry.text === "string" &&
@@ -22,12 +25,14 @@ function content(entry) {
 function sameContent(a, b) {
   if (a.kind !== b.kind) return false;
   if (a.kind === "text") return a.text === b.text;
+  if (a.kind === "image") return a.hash === b.hash;
   return a.files.length === b.files.length && a.files.every((file, index) =>
     file.toLowerCase() === b.files[index].toLowerCase());
 }
 
 function createClipboardHistory(userData, executable, onChange) {
   const filename = path.join(userData, "clipboard-history.bin");
+  const images = createClipboardImages(userData);
   let items = [];
   let child;
   let restarting;
@@ -37,31 +42,38 @@ function createClipboardHistory(userData, executable, onChange) {
   if (safeStorage.isEncryptionAvailable()) {
     try {
       const existing = JSON.parse(safeStorage.decryptString(fs.readFileSync(filename)));
-      items = existing.slice(0, 5).flatMap((entry) => {
-        const value = content(entry);
+      items = existing.flatMap((entry) => {
+        const value = entry?.kind === "image" ? images.stored(entry) : content(entry);
         return value && typeof entry.id === "string" && Number.isFinite(entry.time)
           ? [{ ...value, id: entry.id, time: entry.time }]
           : [];
-      });
+      }).slice(0, historyLimit);
+      images.dropUnreferenced(items, true);
     } catch (error) {
       if (error.code !== "ENOENT") console.warn("Could not read clipboard history");
     }
   }
 
   function record(message) {
-    const value = content(message);
+    const captured = message?.kind === "image" ? images.capture() : null;
+    const value = captured?.value ?? content(message);
     if (!value) return;
     const same = items.find((item) => sameContent(item, value));
     if (same && same === items[0] && same.cut === value.cut) return;
+    if (captured) images.save(captured.value, captured.png);
+
     items = [{ ...value, id: same?.id ?? randomUUID(), time: Date.now() },
-      ...items.filter((item) => item.id !== same?.id)].slice(0, 5);
+      ...items.filter((item) => item.id !== same?.id)].slice(0, historyLimit);
+    let saved = false;
     if (safeStorage.isEncryptionAvailable()) {
       try {
         writeAtomic(filename, safeStorage.encryptString(JSON.stringify(items)));
+        saved = true;
       } catch {
         console.warn("Could not save clipboard history");
       }
     }
+    images.dropUnreferenced(items, saved);
     onChange(snapshot());
   }
 
@@ -77,8 +89,15 @@ function createClipboardHistory(userData, executable, onChange) {
     output.on("line", (line) => {
       let message;
       try { message = JSON.parse(line); } catch { return; }
-      if (typeof message.request === "string") requests.get(message.request)?.(message.ok === true);
-      else record(message);
+      if (typeof message?.request === "string") {
+        requests.get(message.request)?.(message.ok === true);
+      } else {
+        try {
+          record(message);
+        } catch {
+          console.warn("Could not record clipboard entry");
+        }
+      }
     });
     child.once("close", () => {
       child = undefined;
@@ -113,11 +132,21 @@ function createClipboardHistory(userData, executable, onChange) {
 
   launch();
   return {
-    snapshot, getFiles,
+    snapshot, limit: historyLimit,
+    preview(id) {
+      const entry = items.find((item) => item.id === id);
+      if (entry?.kind !== "image") throw Error("找不到图片记录");
+      return images.preview(entry);
+    },
+    getDragFiles(id) {
+      const entry = items.find((item) => item.id === id);
+      return entry?.kind === "image" ? [images.fileForDrag(entry)] : getFiles(id);
+    },
     async restore(id) {
       const entry = items.find((item) => item.id === id);
       if (!entry) throw Error("找不到剪贴板记录");
       if (entry.kind === "text") clipboard.writeText(entry.text);
+      else if (entry.kind === "image") images.restore(entry);
       else if (!await writeFiles(getFiles(id))) throw Error("Windows 剪贴板暂时不可用");
     },
     dispose() {
@@ -125,6 +154,7 @@ function createClipboardHistory(userData, executable, onChange) {
       clearTimeout(restarting);
       child?.stdin.end();
       child?.kill();
+      images.dispose();
     },
   };
 }

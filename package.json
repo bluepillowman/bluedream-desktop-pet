@@ -1,6 +1,6 @@
 {
   "name": "bluedream-desktop-pet",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "BlueDream 博客的像素桌宠 Windows 版",
   "author": "BlueDream",
@@ -12,7 +12,7 @@
   },
   "scripts": {
     "build": "npm run build:media && npm run build:clipboard && esbuild src/renderer.ts src/settings.ts src/clipboard.ts --bundle --format=iife --target=chrome140 --outdir=renderer --entry-names=[name]",
-    "check": "tsc --noEmit && node --check main.cjs && node --check preload.cjs && node --check media.cjs && node --check panel-preload.cjs && node --check panels.cjs && node --check pet-store.cjs && node --check clipboard-history.cjs",
+    "check": "tsc --noEmit && node --check main.cjs && node --check preload.cjs && node --check media.cjs && node --check panel-preload.cjs && node --check panels.cjs && node --check pet-store.cjs && node --check clipboard-history.cjs && node --check clipboard-images.cjs && node --check updates.cjs",
     "start": "npm run build && electron .",
     "dist": "npm run check && npm run build && npm run build:lyrics && electron-builder --win nsis --x64 --publish never",
     "build:media": "powershell.exe -NoProfile -File scripts/build-media.ps1",
@@ -34,12 +34,18 @@
       "media.cjs",
       "preload.cjs",
       "renderer/**",
+      "!renderer/pets/navi-sheet.png",
+      "!renderer/pets/miku-sheet.png",
+      "!renderer/pets/pod-sheet.png",
+      "!renderer/pets/rimuru-sheet.png",
       "assets/tray.png",
       "LICENSE",
       "panel-preload.cjs",
       "panels.cjs",
       "pet-store.cjs",
       "clipboard-history.cjs",
+      "clipboard-images.cjs",
+      "updates.cjs",
       "catalog.json"
     ],
     "win": {

@@ -44,6 +44,20 @@
       <section id="about-view" hidden>
         <h1>关于</h1>
         <div class="about-links">
+          <section class="glass-card update-card" aria-labelledby="update-heading">
+            <div class="update-row">
+              <div>
+                <h2 id="update-heading">应用更新</h2>
+                <span id="update-version" class="update-version"></span>
+              </div>
+              <div class="update-actions">
+                <button id="update-action" class="action" type="button" disabled>检查更新</button>
+                <button id="update-release" class="action" type="button">发布页</button>
+              </div>
+            </div>
+            <progress id="update-progress" aria-label="更新下载进度" max="100" hidden></progress>
+            <output id="update-status" class="update-status" role="status" hidden></output>
+          </section>
           <a id="about-github" class="glass-card link-row" href="https://github.com/bluepillowman">
             <span>GitHub 主页</span><span aria-hidden="true">↗</span>
           </a>

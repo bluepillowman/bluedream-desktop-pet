@@ -214,7 +214,7 @@ function loadSprite(src: string): Promise<HTMLImageElement> {
 }
 
 export class BlogOraclePet extends HTMLElement {
-	private definitions = BUILTIN_PETS;
+	private definitions: PetDefinition[] = [];
 	private rosterSourceKey = "";
 	private disabledActors = new Set<string>();
 	private actorListeners?: AbortController;

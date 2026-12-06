@@ -4,6 +4,7 @@ const { watchMedia } = require("./media.cjs");
 const { createPanels } = require("./panels.cjs");
 const { createPetStore } = require("./pet-store.cjs");
 const { createClipboardHistory } = require("./clipboard-history.cjs");
+const { createUpdater } = require("./updates.cjs");
 const { pathToFileURL } = require("node:url");
 
 const { repository } = require("./package.json");
@@ -21,14 +22,14 @@ const entry = "pet://app/index.html";
 const resources = new Set([
   "index.html", "renderer.js", "pet.css", "controls.css",
   "settings.html", "settings.js", "clipboard.html", "clipboard.js", "panels.css", "app-logo.png",
-  "pets/navi-sheet.png", "pets/miku-sheet.png", "pets/pod-sheet.png",
-  "pets/rimuru-sheet.png", "pets/emotes-sheet.png",
+  "pets/emotes-sheet.png",
 ]);
 
 
 let stage;
 let petStore;
 let clipboardHistory;
+let updater;
 let panels;
 let tray;
 let mode = "all";
@@ -174,12 +175,20 @@ function registerPanels() {
     broadcastRoster(roster);
     return petStore.catalog();
   });
-  usePanel("clipboard:get", "clipboard", () => clipboardHistory.snapshot());
+  usePanel("update:get", "settings", () => updater.current());
+  usePanel("update:check", "settings", () => updater.check());
+  usePanel("update:download", "settings", () => updater.download());
+  usePanel("update:install", "settings", () => updater.install());
+  usePanel("update:open-release", "settings", () => updater.openRelease());
+  usePanel("clipboard:get", "clipboard", () => ({
+    entries: clipboardHistory.snapshot(), limit: clipboardHistory.limit,
+  }));
+  usePanel("clipboard:preview", "clipboard", (id) => clipboardHistory.preview(id));
   usePanel("clipboard:restore", "clipboard", (id) => clipboardHistory.restore(id));
   ipcMain.on("clipboard:drag", (event, id) => {
     if (!panels.from(event, "clipboard")) return;
     try {
-      const files = clipboardHistory.getFiles(id);
+      const files = clipboardHistory.getDragFiles(id);
       panels.startFileDrag("clipboard", files);
     } catch (error) {
       panels.send("clipboard", "clipboard:error", error.message);
@@ -262,11 +271,12 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(() => {
     panels = createPanels();
+    updater = createUpdater(onlineProject(), (state) => panels.send("settings", "update:state", state));
     petStore = createPetStore(app.getPath("userData"));
     clipboardHistory = createClipboardHistory(
       app.getPath("userData"),
       path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, "native"), "BlueDream.Clipboard.exe"),
-      (snapshot) => panels.send("clipboard", "clipboard:changed", snapshot),
+      (entries) => panels.send("clipboard", "clipboard:changed", { entries, limit: clipboardHistory.limit }),
     );
     registerPanels();
     protocol.handle("pet", (request) => {
@@ -322,6 +332,9 @@ if (!app.requestSingleInstanceLock()) {
     tray.on("click", () => tray.popUpContextMenu());
     refreshTray();
     createStage();
+    void petStore.ensureDefault().then((roster) => {
+      if (roster && stage && !stage.isDestroyed()) broadcastRoster(roster);
+    }).catch(() => console.warn("Could not download default pet"));
 
     const hitTest = setInterval(syncMouseInput, 20);
     app.once("will-quit", () => {

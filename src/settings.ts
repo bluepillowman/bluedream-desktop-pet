@@ -1,3 +1,5 @@
+import "./settings-update";
+
 export {};
 
 const settings = window.petSettings;

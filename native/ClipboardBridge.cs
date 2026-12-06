@@ -14,6 +14,10 @@ internal sealed class ClipboardBridge : Form
     private const int ClipboardUpdate = 0x031D;
     private const uint FileDrop = 15;
     private const uint UnicodeText = 13;
+    private const uint Bitmap = 2;
+    private const uint Dib = 8;
+    private const uint DibV5 = 17;
+    private static readonly uint Png = RegisterClipboardFormat("PNG");
     private static readonly uint DropEffect = RegisterClipboardFormat("Preferred DropEffect");
     private static readonly uint IncludeInHistory = RegisterClipboardFormat("CanIncludeInClipboardHistory");
     private static readonly uint ExcludeFromMonitoring = RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing");
@@ -120,6 +124,9 @@ internal sealed class ClipboardBridge : Form
             return null;
         IntPtr drop = GetClipboardData(FileDrop);
         if (drop != IntPtr.Zero) return ReadDroppedFiles(drop);
+        if (IsClipboardFormatAvailable(Png) || IsClipboardFormatAvailable(DibV5) ||
+            IsClipboardFormatAvailable(Dib) || IsClipboardFormatAvailable(Bitmap))
+            return new { kind = "image" };
 
         const int maximum = 262144;
         IntPtr text = GetClipboardData(UnicodeText);
